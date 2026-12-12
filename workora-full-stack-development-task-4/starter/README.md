@@ -2,7 +2,7 @@
 
 Quote Keeper shows a quote of the day, fetches new quotes from DummyJSON through the Express server, and lets people save, search, copy, and remove favorites. A built-in list keeps random quotes available when the outside service is slow or unavailable.
 
-**Live app:** Add your public deployment URL before submitting.
+**Live app:** https://workora-full-stack-development-task-4.onrender.com/
 
 ![Quote Keeper with a quote and saved favorites](screenshot.png)
 
