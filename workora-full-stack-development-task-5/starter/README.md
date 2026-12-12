@@ -2,11 +2,11 @@
 
 Team Pulse is a live availability board for a made-up team. Members can set Available, Busy, or Away with a short note. Express stores the current state, and Server-Sent Events push each change to every open board.
 
-**Live app:** Add your public deployment URL before submitting.
+**Live app:** (https://workora-full-stack-development-task-5.onrender.com/)
 
-**Screenshot:** Add `screenshot.png` here before publishing the repository.
+(screenshot.png)
 
-## Features
+## Features 
 
 - Fourteen sample members across four teams.
 - Status counts, status filters, and team filters.
