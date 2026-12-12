@@ -2,7 +2,7 @@
 
 Vote for your favourite coffees and watch the counts and Top 5 update without reloading. The Express API saves each vote, allows one vote per coffee from each browser, and ranks tied coffees together.
 
-**Live app:** Add your public deployment URL before submitting.
+**Live app:** https://workora-full-stack-development-task-3.onrender.com/
 
 ![Brew Board coffee cards, vote counts and leaderboard](screenshot.png)
 
