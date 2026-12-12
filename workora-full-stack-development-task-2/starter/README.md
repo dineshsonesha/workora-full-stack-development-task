@@ -2,7 +2,7 @@
 
 A form-based profile card generator built with Node.js, Express, and HTML/CSS/JavaScript. The browser shows a live preview, while the server validates and tidies the submitted details, saves each profile, and renders a safe, shareable HTML page.
 
-**Live app:** Add your public deployment URL before submitting.
+**Live app:** https://workora-full-stack-development-task-2.onrender.com/
 
 ## Screenshots
 
