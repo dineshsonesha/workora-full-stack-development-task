@@ -4,7 +4,7 @@ Team Pulse is a live availability board for a made-up team. Members can set Avai
 
 **Live app:** (https://workora-full-stack-development-task-5.onrender.com/)
 
-(screenshot.png)
+![](screenshot.png)
 
 ## Features 
 
