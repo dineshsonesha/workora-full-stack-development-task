@@ -1,0 +1,18 @@
+{
+  "name": "quick-notes",
+  "version": "1.0.0",
+  "description": "A small notes app: an Express JSON API and a page that uses fetch() (Workora practice task)",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node check-api.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

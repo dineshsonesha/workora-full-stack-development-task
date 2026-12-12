@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick Notes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <h1>Quick Notes</h1>
+      <p class="muted" id="count">Loading notes...</p>
+    </header>
+
+    <form id="note-form" class="composer" autocomplete="off">
+      <label for="note-text" class="visually-hidden">New note</label>
+      <textarea id="note-text" name="text" rows="3" maxlength="500" placeholder="Write a note... (Ctrl + Enter saves)" required></textarea>
+      <div class="composer-row">
+        <span class="muted" id="chars">0 / 500</span>
+        <button type="submit" id="save">Save note</button>
+      </div>
+      <p class="error" id="form-error" role="alert" hidden></p>
+    </form>
+
+    <ul id="notes" class="notes"></ul>
+    <p class="empty" id="empty" hidden>No notes yet. Your first one will show up here.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
