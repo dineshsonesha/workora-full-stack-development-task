@@ -82,18 +82,30 @@ function setMode(next) {
   say('auth-message', '');
 }
 
-// TODO 6: sign in, or create an account.
-//   mode is 'signin' or 'signup'. With api(), send POST /api/auth/login with { email, password }, or
-//   POST /api/auth/register with { name, email, password }, read from #name, #email and #password.
-//   Success (ok is true): empty the password box, then call start(). The browser already holds the
-//   cookie, so start() finds you signed in.
-//   An error (400, 401, 409 or 429): say('auth-message', the server's error, true). Keep what was typed.
-//   No connection (api() throws): say('auth-message', 'Could not reach the server. Please try again.', true).
-//   Turn the submit button off while waiting (#auth-submit, disabled = true) and on again at the end, so
-//   a double click cannot send the form twice.
 async function submitAuth(event) {
   event.preventDefault();
-  say('auth-message', 'Not built yet: see TODO 6 in public/app.js', true);
+  const button = $('#auth-submit');
+  button.disabled = true;
+  const body = {
+    email: $('#email').value,
+    password: $('#password').value,
+  };
+  const endpoint = mode === 'signup' ? '/api/auth/register' : '/api/auth/login';
+  if (mode === 'signup') body.name = $('#name').value;
+
+  try {
+    const { ok, data } = await api('POST', endpoint, body);
+    if (!ok) {
+      say('auth-message', data?.error || 'Could not sign in. Please try again.', true);
+      return;
+    }
+    $('#password').value = '';
+    await start();
+  } catch {
+    say('auth-message', 'Could not reach the server. Please try again.', true);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ------------------------------------------------------------------ goals (done)

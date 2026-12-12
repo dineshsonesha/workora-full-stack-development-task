@@ -132,38 +132,57 @@ setInterval(() => {
 // ------------------------------------------------------------------ signing up and signing in
 // Give the browser a signed token in a cookie. Sign-up and sign-in both use this.
 function signIn(res, user) {
-  // TODO 2: make the token and put it in a cookie.
-  //   a. const token = jwt.sign({ sub: user.id }, JWT_SECRET, { algorithm: 'HS256', expiresIn: `${TOKEN_HOURS}h` });
-  //      sub ("subject") is the standard name for whose token it is. Anyone holding the token can read
-  //      its payload, so never put the password, its hash or anything private in it.
-  //   b. res.cookie('token', token, { ...COOKIE, maxAge: TOKEN_HOURS * 60 * 60 * 1000 }), so the cookie
-  //      ends when the token does.
+  const token = jwt.sign({ sub: user.id }, JWT_SECRET, { algorithm: 'HS256', expiresIn: `${TOKEN_HOURS}h` });
+  res.cookie('token', token, { ...COOKIE, maxAge: TOKEN_HOURS * 60 * 60 * 1000 });
 }
-
 // POST /api/auth/register: create an account and sign in. Send { name, email, password }.
 app.post('/api/auth/register', async (req, res) => {
-  // TODO 1: create the account.
-  //   a. name: cleanText(), 1 to 60 characters. email: cleanEmail(), must match EMAIL, at most 254
-  //      characters. password: exactly as sent (never trim a password), and passwordProblem() must
-  //      give ''. Anything wrong: 400 { error }.
-  //   b. const passwordHash = await bcrypt.hash(password, BCRYPT_COST); never save the password itself.
-  //   c. Read the list now, after hashing, and if someone already has this email: 409 { error }.
-  //      (Hashing takes a moment, and another sign-up with the same email could finish meanwhile.)
-  //   d. Save { id: crypto.randomUUID(), name, email, passwordHash, createdAt }, call signIn(res, user),
-  //      then answer 201 { user: publicUser(user) }.
-  res.status(501).json({ error: 'Not built yet: see TODO 1 in server.js' });
+  const name = cleanText(req.body?.name);
+  const email = cleanEmail(req.body?.email);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (!name || name.length > 60) {
+    return res.status(400).json({ error: 'Please enter a name between 1 and 60 characters.' });
+  }
+  if (!email || email.length > 254 || !EMAIL.test(email)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  const problem = passwordProblem(password);
+  if (problem) return res.status(400).json({ error: problem });
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const list = users.all();
+  if (list.some((user) => user.email === email)) {
+    return res.status(409).json({ error: 'An account already uses that email address.' });
+  }
+
+  const user = {
+    id: crypto.randomUUID(),
+    name,
+    email,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(user);
+  users.save(list);
+  signIn(res, user);
+  res.status(201).json({ user: publicUser(user) });
 });
 
 // POST /api/auth/login: sign in. Send { email, password }. loginLimit (above) runs first.
 app.post('/api/auth/login', loginLimit, async (req, res) => {
-  // TODO 3: check the password.
-  //   a. email: cleanEmail(). password: exactly as sent. Either one missing: 400 { error }.
-  //   b. Find the user with that email, then compare, even when there is no such user:
-  //        const ok = await bcrypt.compare(password, user ? user.passwordHash : NO_SUCH_USER);
-  //   c. No user, or ok is false: 401 { error: 'Wrong email or password.' }. One message for both, so
-  //      nobody can use this form to find out which emails have accounts.
-  //   d. Otherwise signIn(res, user) and answer 200 { user: publicUser(user) }.
-  res.status(501).json({ error: 'Not built yet: see TODO 3 in server.js' });
+  const email = cleanEmail(req.body?.email);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Please enter your email and password.' });
+  }
+
+  const user = users.all().find((candidate) => candidate.email === email);
+  const ok = await bcrypt.compare(password, user ? user.passwordHash : NO_SUCH_USER);
+  if (!user || !ok) return res.status(401).json({ error: 'Wrong email or password.' });
+
+  signIn(res, user);
+  res.json({ user: publicUser(user) });
 });
 
 // POST /api/auth/logout: sign out (done). Clearing a cookie needs the options it was set with.
@@ -176,14 +195,25 @@ app.post('/api/auth/logout', (req, res) => {
 // requireAuth runs before every route that needs a signed-in person. It either answers 401, or sets
 // req.user and calls next(), which runs the route itself.
 function requireAuth(req, res, next) {
-  // TODO 4: check the token.
-  //   a. const token = req.cookies.token; none: 401 { error: 'Please sign in.' }.
-  //   b. payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }), inside try/catch. verify()
-  //      throws when the signature is wrong, the token was changed or it has expired. Catch it and
-  //      answer 401; if err.name is 'TokenExpiredError', say 'Your session has ended. Please sign in again.'
-  //   c. Find the user whose id is payload.sub. Gone (the account was deleted): 401.
-  //   d. req.user = publicUser(user); req.tokenExpiresAt = payload.exp * 1000; then call next().
-  res.status(401).json({ error: 'Please sign in. (Signing in is not built yet: see TODO 4 in server.js)' });
+  const token = req.cookies?.token;
+  if (!token) return res.status(401).json({ error: 'Please sign in.' });
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    if (!payload || typeof payload.sub !== 'string') {
+      return res.status(401).json({ error: 'Please sign in.' });
+    }
+    const user = users.all().find((candidate) => candidate.id === payload.sub);
+    if (!user) return res.status(401).json({ error: 'Please sign in.' });
+    req.user = publicUser(user);
+    req.tokenExpiresAt = payload.exp ? payload.exp * 1000 : null;
+    return next();
+  } catch (err) {
+    const message = err.name === 'TokenExpiredError'
+      ? 'Your session has ended. Please sign in again.'
+      : 'Please sign in.';
+    return res.status(401).json({ error: message });
+  }
 }
 
 // GET /api/auth/me: who is signed in, and when the sign-in ends (done).
@@ -200,21 +230,14 @@ app.delete('/api/auth/me', requireAuth, (req, res) => {
 });
 
 // ------------------------------------------------------------------ goals: each person's own
-// TODO 5: these routes work, but on everyone's goals at once: any signed-in person can see, tick and
-// remove anybody's. Make them use only the signed-in person's goals (req.user.id, set by requireAuth):
-//   a. GET /api/goals: keep only the goals whose userId is req.user.id.
-//   b. POST /api/goals: save userId: req.user.id with each new goal.
-//   c. findGoal(), used by PATCH and DELETE: match the id AND the userId. Someone else's goal then
-//      answers 404, exactly like one that does not exist, so an id tells a stranger nothing.
-
-// Find the goal named in the address.
+// Find the goal named in the signed-in user's list.
 function findGoal(list, req) {
-  return list.find((g) => g.id === req.params.id);
+  return list.find((g) => g.id === req.params.id && g.userId === req.user.id);
 }
 
 // GET /api/goals: your goals, newest first.
 app.get('/api/goals', requireAuth, (req, res) => {
-  const mine = goals.all();
+  const mine = goals.all().filter((goal) => goal.userId === req.user.id);
   res.json(mine.sort(newestFirst).map(publicGoal));
 });
 
@@ -226,6 +249,7 @@ app.post('/api/goals', requireAuth, (req, res) => {
   }
   const goal = {
     id: crypto.randomUUID(),
+    userId: req.user.id,
     text,
     done: false,
     createdAt: new Date().toISOString(),

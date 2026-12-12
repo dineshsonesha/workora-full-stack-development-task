@@ -1,51 +1,62 @@
-# Study Locker
+﻿# Study Locker
 
-Sign-up and sign-in with bcrypt-hashed passwords and a JWT in an HTTP-only cookie, and a list of study goals that only its owner can see.
+Create an account or sign in to keep private study goals. Passwords are stored as bcrypt hashes, and a signed one-hour JWT is held in an HTTP-only cookie. Each signed-in account can only list, update, or delete its own goals.
 
-**Live app:** PASTE YOUR RENDER LINK HERE
+**Live app:** (https://workora-full-stack-development-task-6.onrender.com/)
 
-**Built for:** Workora Full Stack Development, Task 6 (User Authentication & JWT)
+![Study Locker sign-in and goals dashboard](screenshot.png)
 
-![Screenshot of the app](screenshot.png)
+## Features
 
-## What it does
+- Account registration and sign-in with email normalization and password validation.
+- HTTP-only, SameSite=Lax JWT cookie; Secure is enabled in production.
+- Generic wrong-email/password response and a five-attempt sign-in cooldown.
+- Private study goals with add, complete, list, and delete actions.
+- Responsive sign-in and goals interface.
 
-- Create an account and sign in; passwords are stored only as bcrypt hashes
-- A signed JWT in an HTTP-only, SameSite cookie that ends after one hour
-- Protected routes: requireAuth checks the token before they run
-- Each person sees and changes only their own goals
-- Sign-in pauses after five wrong passwords; sign out, or delete your account
-- A Postman collection in postman/ that tests the whole flow
+## Run locally
 
-## Start it on your computer
+Use Node.js 22 or newer. In this folder, run:
 
-1. Install Node.js 22 or newer.
-2. In this folder, run `npm install`.
-3. Copy .env.example to .env and put a long random secret in it (the guide, Step 2).
-4. Run `npm run dev` and open http://localhost:3000.
-5. To delete every account and goal, stop the server and run `npm run reset`.
+```sh
+npm install
+npm run dev
+```
+
+Open <http://localhost:3000>. For a stable local signing key, copy `.env.example` to `.env` and set `JWT_SECRET` to a random 32-byte hex value. `.env` is ignored by Git.
+
+Run the API checks in another terminal:
+
+```sh
+npm run check
+```
+
+To restore an empty account and goal store, stop the server and run `npm run reset`.
 
 ## API
 
-| Method | Address | What it does |
-|---|---|---|
-| POST | /api/auth/register | Creates an account from `{ name, email, password }` and signs in. 201, 400 or 409 |
-| POST | /api/auth/login | Signs in with `{ email, password }`. 200, 400, 401 or 429 |
-| POST | /api/auth/logout | Signs out: clears the cookie. 204 |
-| GET | /api/auth/me | Who is signed in, and when the sign-in ends. 200 or 401 |
-| DELETE | /api/auth/me | Deletes the account and its goals. 204 or 401 |
-| GET | /api/goals | Your goals, newest first. 200 or 401 |
-| POST | /api/goals | Adds `{ text }`. 201, 400 or 401 |
-| PATCH | /api/goals/:id | Ticks or unticks a goal: `{ done }`. 200, 400, 401 or 404 |
-| DELETE | /api/goals/:id | Removes one of your goals. 204, 401 or 404 |
+| Method | Endpoint | Behavior |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Validate and create an account; hash its password; sign in. |
+| POST | `/api/auth/login` | Verify credentials and sign in. |
+| POST | `/api/auth/logout` | Clear the authentication cookie. |
+| GET | `/api/auth/me` | Return the signed-in public profile and session expiry. |
+| DELETE | `/api/auth/me` | Delete the account and its goals. |
+| GET | `/api/goals` | List the signed-in account’s goals. |
+| POST | `/api/goals` | Add a goal (up to 120 characters). |
+| PATCH | `/api/goals/:id` | Set a goal’s `done` boolean. |
+| DELETE | `/api/goals/:id` | Delete one of the signed-in account’s goals. |
 
-Every error comes back as JSON: `{ "error": "what went wrong" }`.
+## Postman
 
-## How I checked it
+Import `postman/study-locker.postman_collection.json` into Postman and run the collection against `http://localhost:3000`. Its tests cover sign-up, cookie attributes, login, goal ownership, sign-out, lockout, and account deletion.
 
-- `npm run check` runs check-api.mjs against the running server (add a URL to test the live app).
-- WRITE ONE OR TWO LINES ON WHAT ELSE YOU TESTED BY HAND.
+## Deploy to Render
 
-## What this project taught me
+Create a Node Web Service for this repository. Set the root directory to `starter` if this folder is inside a larger repository. Use `npm install` as the build command and `npm start` as the start command. Set `NODE_ENV=production` and provide a persistent `JWT_SECRET` with at least 32 random characters. After deployment, test the public URL with `node check-api.mjs https://your-app.onrender.com` and place that URL at the top of this README.
 
-WRITE TWO OR THREE SENTENCES IN YOUR OWN WORDS: WHAT WAS NEW, WHAT WAS HARD, WHAT YOU WOULD DO NEXT.
+The JSON files are a learning store and may be cleared on free-host restarts or deploys. Use a persistent database for production accounts.
+
+## What I learned
+
+This project shows how bcrypt hashing, an HTTP-only cookie, and server-side JWT verification work together. Checking the account owner on every goal route prevents one user from seeing or changing another user’s records.
