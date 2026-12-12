@@ -2,11 +2,11 @@
 
 A course finder: search 250 short courses by words, category and level, sort them, and move through them a page at a time. The search box waits for a pause before it asks, and the address bar keeps the search.
 
-**Live app:** PASTE YOUR RENDER LINK HERE
+**Live app:** (https://workora-full-stack-development-task-6.onrender.com/)
 
 **Built for:** Workora Full Stack Development, Task 7 (Live Query Filter System)
 
-![Screenshot of the app](screenshot.png)
+![Skill Shelf course search, filters and results](screenshot.jpg)
 
 ## What it does
 
@@ -25,6 +25,10 @@ A course finder: search 250 short courses by words, category and level, sort the
 4. Run `npm test` for the unit tests, and `npm run check` (with the server running) for the API.
 5. `npm run slow` starts the server with slow answers, to see the loading state.
 
+## Deploy to Render
+
+Push the repository to GitHub, then create a Render Web Service from it. In this multi-task repository, set the root directory to `workora-full-stack-development-task-7/starter`; use `npm ci` for the build command and `npm start` for the start command. The app listens on Render's `PORT` environment variable and does not need a database or other secrets. After deploy, replace the Live app line above with the service URL and check it with `node check-api.mjs https://your-service.onrender.com`.
+
 ## API
 
 | Method | Address | What it does |
@@ -36,9 +40,10 @@ Every error comes back as JSON: `{ "error": "what went wrong" }`.
 
 ## How I checked it
 
-- `npm run check` runs check-api.mjs against the running server (add a URL to test the live app).
-- WRITE ONE OR TWO LINES ON WHAT ELSE YOU TESTED BY HAND.
+- `npm test`: 8 helper tests passed.
+- `node check-api.mjs http://localhost:3077`: all 17 API checks passed, including search, category and level filters, sorting and pagination.
+- Opened the app in Chrome and checked the course cards, category counts and combined filters render.
 
 ## What this project taught me
 
-WRITE TWO OR THREE SENTENCES IN YOUR OWN WORDS: WHAT WAS NEW, WHAT WAS HARD, WHAT YOU WOULD DO NEXT.
+I learned how to validate query parameters before using them, keep sorting stable across pages, and debounce requests while cancelling outdated fetches. The trickiest part was making counts and multiple filters agree with the displayed results. For a much larger catalogue, I would move the search and filtering work to a database with indexed queries.

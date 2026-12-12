@@ -12,7 +12,7 @@ const number = new Intl.NumberFormat('en-IN');
 
 // What is on screen. readUrl() fills it from the address bar when the page opens.
 const state = { search: '', categories: [], level: '', sort: 'relevance', page: 1 };
-let controller;              // TODO 5: the AbortController of the request on its way, if there is one
+let controller;              // The AbortController of the request on its way, if there is one
 let focusResults = false;    // after a page button, move the keyboard focus to the results
 
 // ------------------------------------------------------------------ the address bar (done)
@@ -274,7 +274,7 @@ function render(data) {
 }
 
 // ------------------------------------------------------------------ what you build
-// TODO 5: load the results for the current state.
+// Load the results for the current state.
 //   a. If a request is still on its way, cancel it: controller?.abort(). Then make a new
 //      AbortController and keep it in controller.
 //   b. Put the state in the address bar without reloading the page: history.replaceState(null, '',
@@ -285,8 +285,25 @@ function render(data) {
 //      it, so return without showing anything. Anything else:
 //      showError('Could not reach the server. Check your connection and try again.').
 async function load() {
-  const res = await fetch(`/api/courses?${queryString()}`);
-  render(await res.json());
+  controller?.abort();
+  controller = new AbortController();
+  const requestController = controller;
+  const query = queryString();
+  const address = query ? `?${query}` : location.pathname;
+  history.replaceState(null, '', address);
+  showLoading();
+  try {
+    const res = await fetch(`/api/courses${query ? `?${query}` : ''}`, { signal: requestController.signal });
+    const data = await res.json();
+    if (!res.ok) {
+      showError(data.error || 'The server could not load the courses.');
+      return;
+    }
+    render(data);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    showError('Could not reach the server. Check your connection and try again.');
+  }
 }
 
 // ------------------------------------------------------------------ events (done)
@@ -299,7 +316,7 @@ function searchNow() {
   load();
 }
 
-const searchSoon = debounce(searchNow, DEBOUNCE_MS);   // TODO 4 makes this wait for a pause in typing
+const searchSoon = debounce(searchNow, DEBOUNCE_MS);   // Wait for a pause in typing before searching.
 searchBox.addEventListener('input', () => searchSoon());
 $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();

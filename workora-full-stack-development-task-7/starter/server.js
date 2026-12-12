@@ -16,7 +16,7 @@ const MAX_LIMIT = 48;
 const MAX_SEARCH = 100;
 
 // npm run slow (done): every answer from /api/courses waits 0.2 to 1.5 seconds, like a busy server far
-// away. Use it to see the loading state, and to test TODO 5: answers can then arrive out of order.
+// away. Use it to see the loading state and confirm that obsolete requests are cancelled.
 const SLOW = process.argv.includes('--slow');
 
 app.disable('x-powered-by');
@@ -68,7 +68,7 @@ function countByCategory(list) {
 }
 
 // ------------------------------------------------------------------ what you build
-// TODO 1: read and check the query string. Every value arrives as text, or not at all.
+// Read and check the query string. Every value arrives as text, or not at all.
 //   search    optional. Trim it. More than MAX_SEARCH characters: 400.
 //   category  optional: one or more of CATEGORIES joined by commas ('AI,Design'). Another name: 400.
 //   level     optional: one of LEVELS. Anything else: 400.
@@ -78,20 +78,56 @@ function countByCategory(list) {
 //   For a 400, throw badRequest() with a message that says what is allowed.
 //   Return { words: searchWords(search), categories, level, sort, page, limit }.
 function readQuery(q) {
-  return { words: [], categories: [], level: '', sort: 'relevance', page: 1, limit: DEFAULT_LIMIT };
+  const single = (name) => {
+    const value = q[name];
+    if (value === undefined) return undefined;
+    if (typeof value !== 'string') throw badRequest(`${name} must be one value.`);
+    return value;
+  };
+
+  let search = single('search') ?? '';
+  search = search.trim();
+  if (search.length > MAX_SEARCH) throw badRequest(`Search must be ${MAX_SEARCH} characters or fewer.`);
+
+  const categoryValue = single('category');
+  const categories = categoryValue ? categoryValue.split(',') : [];
+  if (categories.some((name) => !name || !CATEGORIES.includes(name))) {
+    throw badRequest(`Category must be one or more of: ${CATEGORIES.join(', ')}.`);
+  }
+
+  const level = single('level') ?? '';
+  if (level && !LEVELS.includes(level)) throw badRequest(`Level must be one of: ${LEVELS.join(', ')}.`);
+
+  const sort = single('sort') ?? 'relevance';
+  if (!SORTS.includes(sort)) throw badRequest(`Sort must be one of: ${SORTS.join(', ')}.`);
+
+  const page = wholeNumber(single('page'), 1);
+  if (page === null || page < 1) throw badRequest('Page must be a whole number of 1 or more.');
+
+  const limit = wholeNumber(single('limit'), DEFAULT_LIMIT);
+  if (limit === null || limit < 1 || limit > MAX_LIMIT) {
+    throw badRequest(`Limit must be a whole number from 1 to ${MAX_LIMIT}.`);
+  }
+
+  return { words: searchWords(search), categories: [...new Set(categories)], level, sort, page, limit };
 }
 
-// TODO 2: keep the courses that match all three filters.
+// Keep the courses that match all three filters.
 //   Words:      every word in query.words is somewhere in the course's text (TEXT.get(course.id).all).
 //               Use includes(): what people type is text, not a pattern.
 //   Categories: query.categories is empty, or it holds the course's category. Two ticked categories
 //               show the courses of both.
 //   Level:      query.level is empty, or it is the course's level.
 function filterCourses(list, query) {
-  return list;
+  return list.filter((course) => {
+    const text = TEXT.get(course.id).all;
+    return query.words.every((word) => text.includes(word))
+      && (!query.categories.length || query.categories.includes(course.category))
+      && (!query.level || course.level === query.level);
+  });
 }
 
-// TODO 3a: sort a copy of the list with list.toSorted(). Never sort COURSES itself.
+// Sort a copy of the list with list.toSorted(). Never sort COURSES itself.
 //   relevance  higher score(course, query.words) first (work the scores out once, before sorting),
 //              then the same as rating
 //   rating     higher rating first, courses with no rating yet (null) last, then more reviews
@@ -100,16 +136,32 @@ function filterCourses(list, query) {
 //   Every order ends with the lower id first. That breaks every tie, so the order is the same on
 //   every request and no course can appear on two pages.
 function sortCourses(list, query) {
-  return list;
+  const relevance = new Map(list.map((course) => [course.id, score(course, query.words)]));
+  const byId = (a, b) => a.id - b.id;
+  const byRating = (a, b) => {
+    if (a.rating === null && b.rating !== null) return 1;
+    if (a.rating !== null && b.rating === null) return -1;
+    return (b.rating ?? 0) - (a.rating ?? 0) || b.reviews - a.reviews;
+  };
+  const compare = {
+    relevance: (a, b) => (relevance.get(b.id) - relevance.get(a.id)) || byRating(a, b),
+    rating: byRating,
+    newest: (a, b) => b.publishedAt.localeCompare(a.publishedAt),
+    shortest: (a, b) => a.durationMinutes - b.durationMinutes,
+  }[query.sort];
+  return list.toSorted((a, b) => compare(a, b) || byId(a, b));
 }
 
-// TODO 3b: cut out one page of the sorted list.
+// Cut out one page of the sorted list.
 //   start = (page - 1) * limit: page 3 with limit 12 starts at index 24, the 25th course.
 //   totalPages = Math.ceil(total / limit). A page past the end is not an error: items is just [].
 //   Return { items, page, limit, total, totalPages }.
 function onePage(sorted, query) {
-  const items = sorted.slice(0, DEFAULT_LIMIT);
-  return { items, page: 1, limit: DEFAULT_LIMIT, total: sorted.length, totalPages: 1 };
+  const total = sorted.length;
+  const totalPages = Math.ceil(total / query.limit);
+  const start = (query.page - 1) * query.limit;
+  const items = sorted.slice(start, start + query.limit);
+  return { items, page: query.page, limit: query.limit, total, totalPages };
 }
 
 // ------------------------------------------------------------------ the API
